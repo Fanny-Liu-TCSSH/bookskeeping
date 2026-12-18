@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>年糕點餐記帳系統</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts: Noto Sans TC -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- 引入 Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* 隱藏捲軸但保持可滾動 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* 選項按鈕點擊微動畫 */
+        .tap-btn:active {
+            transform: scale(0.96);
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 pb-24">
+
+    <!-- 頂部導覽列 -->
+    <header class="bg-orange-600 text-white sticky top-0 z-30 shadow-md">
+        <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+                <span class="text-2xl">🍡</span>
+                <div>
+                    <h1 class="font-bold text-lg leading-tight">年糕點餐記帳</h1>
+                    <p class="text-[11px] text-orange-100" id="sheetStatusText">● 本機模式 (未連動試算表)</p>
+                </div>
+            </div>
+            <button onclick="openSettingsModal()" class="p-2 bg-orange-700 hover:bg-orange-800 rounded-xl transition tap-btn flex items-center space-x-1 text-sm">
+                <i data-lucide="settings" class="w-4 h-4"></i>
+                <span>連動設定</span>
+            </button>
+        </div>
+        <!-- 分頁切換 -->
+        <div class="max-w-lg mx-auto flex bg-orange-700/40 text-sm font-medium">
+            <button id="tabOrder" onclick="switchTab('order')" class="flex-1 py-2.5 text-center border-b-4 border-white text-white transition">
+                點餐收銀
+            </button>
+            <button id="tabHistory" onclick="switchTab('history')" class="flex-1 py-2.5 text-center border-b-4 border-transparent text-orange-100 hover:text-white transition">
+                帳務紀錄 (<span id="orderCountBadge">0</span>)
+            </button>
+        </div>
+    </header>
+
+    <!-- 主要內容區 -->
+    <main class="max-w-lg mx-auto p-4">
+
+        <!-- 頁面 1：點餐收銀 -->
+        <div id="viewOrder" class="space-y-4">
+            
+            <!-- 號碼牌設定區 -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <div class="bg-orange-100 text-orange-600 p-2.5 rounded-xl font-bold">
+                        <i data-lucide="hash" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <label for="ticketNumber" class="block text-xs text-slate-500 font-medium">客人號碼牌編號</label>
+                        <input type="number" id="ticketNumber" value="1" min="1" class="w-24 text-2xl font-black text-slate-800 bg-transparent focus:outline-none focus:ring-2 focus:ring-orange-400 rounded px-1">
+                    </div>
+                </div>
+                <div class="flex space-x-1.5">
+                    <button onclick="adjustTicket(-1)" class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-lg flex items-center justify-center tap-btn">-</button>
+                    <button onclick="adjustTicket(1)" class="w-10 h-10 rounded-xl bg-orange-100 hover:bg-orange-200 text-orange-700 font-bold text-lg flex items-center justify-center tap-btn">+</button>
+                </div>
+            </div>
+
+            <!-- 菜單卡片 1：韓式年糕 -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+                <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+                    <h2 class="font-bold text-lg text-slate-800 flex items-center gap-2">
+                        <span class="bg-red-100 text-red-600 text-xs px-2 py-0.5 rounded-full font-bold">熱賣</span>
+                        韓式年糕
+                    </h2>
+                    <span class="font-black text-orange-600 text-lg">$80</span>
+                </div>
+                
+                <!-- 選項 -->
+                <div class="space-y-2.5 text-sm">
+                    <div class="flex items-center justify-between">
+                        <span class="text-slate-600 font-medium">起司</span>
+                        <div class="flex bg-slate-100 p-1 rounded-xl gap-1">
+                            <button type="button" onclick="selectOption('krCheese', '不加起司', this)" class="kr-cheese-btn px-3 py-1.5 rounded-lg bg-white shadow text-slate-800 font-bold transition">不加起司</button>
+                            <button type="button" onclick="selectOption('krCheese', '加起司', this)" class="kr-cheese-btn px-3 py-1.5 rounded-lg text-slate-500 transition">加起司</button>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between">
+                        <span class="text-slate-600 font-medium">加麵 (+$15)</span>
+                        <div class="flex bg-slate-100 p-1 rounded-xl gap-1">
+                            <button type="button" onclick="selectOption('krNoodle', false, this)" class="kr-noodle-btn px-3 py-1.5 rounded-lg bg-white shadow text-slate-800 font-bold transition">不加麵</button>
+                            <button type="button" onclick="selectOption('krNoodle', true, this)" class="kr-noodle-btn px-3 py-1.5 rounded-lg text-slate-500 transition">加麵 +$15</button>
+                        </div>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-600 font-medium">搭配飲料 (+$25)</span>
+                            <div class="flex bg-slate-100 p-1 rounded-xl gap-1">
+                                <button type="button" onclick="selectOption('krDrink', 'none', this)" class="kr-drink-btn px-3 py-1.5 rounded-lg bg-white shadow text-slate-800 font-bold transition">不搭配</button>
+                                <button type="button" onclick="selectOption('krDrink', '原味', this)" class="kr-drink-btn px-3 py-1.5 rounded-lg text-slate-500 transition">原味</button>
+                                <button type="button" onclick="selectOption('krDrink', '蜜桃', this)" class="kr-drink-btn px-3 py-1.5 rounded-lg text-slate-500 transition">蜜桃</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <button onclick="addKoreanToCart()" class="w-full mt-2 py-2.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl font-bold flex items-center justify-center gap-2 tap-btn">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                    加入韓式年糕 (<span id="krPreviewPrice">$80</span>)
+                </button>
+            </div>
+
+            <!-- 菜單卡片 2：日式年糕 -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+                <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+                    <h2 class="font-bold text-lg text-slate-800 flex items-center gap-2">
+                        <span class="bg-amber-100 text-amber-700 text-xs px-2 py-0.5 rounded-full font-bold">經典</span>
+                        日式年糕
+                    </h2>
+                    <span class="font-black text-orange-600 text-lg">$60</span>
+                </div>
+                
+                <!-- 選項 -->
+                <div class="space-y-2.5 text-sm">
+                    <div class="flex items-center justify-between">
+                        <span class="text-slate-600 font-medium">醬料口味</span>
+                        <div class="flex bg-slate-100 p-1 rounded-xl gap-1">
+                            <button type="button" onclick="selectOption('jpSauce', '煉乳', this)" class="jp-sauce-btn px-4 py-1.5 rounded-lg bg-white shadow text-slate-800 font-bold transition">煉乳</button>
+                            <button type="button" onclick="selectOption('jpSauce', '蜂蜜', this)" class="jp-sauce-btn px-4 py-1.5 rounded-lg text-slate-500 transition">蜂蜜</button>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between">
+                        <span class="text-slate-600 font-medium">花生粉</span>
+                        <div class="flex bg-slate-100 p-1 rounded-xl gap-1">
+                            <button type="button" onclick="selectOption('jpPeanut', '加花生粉', this)" class="jp-peanut-btn px-3 py-1.5 rounded-lg bg-white shadow text-slate-800 font-bold transition">加花生粉</button>
+                            <button type="button" onclick="selectOption('jpPeanut', '不加花生粉', this)" class="jp-peanut-btn px-3 py-1.5 rounded-lg text-slate-500 transition">不加花生粉</button>
+                        </div>
+                    </div>
+                </div>
+
+                <button onclick="addJapaneseToCart()" class="w-full mt-2 py-2.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl font-bold flex items-center justify-center gap-2 tap-btn">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                    加入日式年糕 ($60)
+                </button>
+            </div>
+
+            <!-- 菜單卡片 3：氣泡飲 -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+                <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+                    <h2 class="font-bold text-lg text-slate-800">單點氣泡飲</h2>
+                    <span class="font-black text-orange-600 text-lg">$30</span>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <button onclick="addDrinkToCart('原味')" class="py-3 bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-800 rounded-xl font-bold flex flex-col items-center justify-center tap-btn">
+                        <span>🥤 原味氣泡飲</span>
+                        <span class="text-xs font-normal text-sky-600">+$30</span>
+                    </button>
+                    <button onclick="addDrinkToCart('蜜桃')" class="py-3 bg-pink-50 hover:bg-pink-100 border border-pink-200 text-pink-800 rounded-xl font-bold flex flex-col items-center justify-center tap-btn">
+                        <span>🍑 蜜桃氣泡飲</span>
+                        <span class="text-xs font-normal text-pink-600">+$30</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 當前購物車清單 -->
+            <div id="cartSection" class="bg-white rounded-2xl p-4 shadow-sm border border-orange-200 space-y-3 hidden">
+                <div class="flex justify-between items-center">
+                    <h3 class="font-bold text-slate-800 flex items-center gap-1.5">
+                        <i data-lucide="shopping-bag" class="w-4 h-4 text-orange-600"></i>
+                        本單明細 (號碼牌 #<span id="cartTicketNum">1</span>)
+                    </h3>
+                    <button onclick="clearCart()" class="text-xs text-red-500 hover:underline font-medium">清空重選</button>
+                </div>
+                <ul id="cartList" class="divide-y divide-slate-100 text-sm">
+                    <!-- 動態生成 -->
+                </ul>
+            </div>
+
+        </div>
+
+        <!-- 頁面 2：帳務紀錄 -->
+        <div id="viewHistory" class="space-y-4 hidden">
+            <!-- 統計摘要卡片 -->
+            <div class="grid grid-cols-2 gap-3">
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                    <p class="text-xs text-slate-500 font-medium">今日總營業額</p>
+                    <p class="text-2xl font-black text-orange-600 mt-1" id="totalRevenue">$0</p>
+                </div>
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                    <p class="text-xs text-slate-500 font-medium">累積接單數</p>
+                    <p class="text-2xl font-black text-slate-800 mt-1" id="totalOrders">0 <span class="text-sm font-normal text-slate-500">單</span></p>
+                </div>
+            </div>
+
+            <!-- 操作按鈕 -->
+            <div class="flex gap-2">
+                <button onclick="exportCSV()" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold flex items-center justify-center gap-1.5 tap-btn shadow-sm">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    匯出 CSV 試算表
+                </button>
+                <button onclick="confirmClearHistory()" class="px-4 py-2.5 bg-slate-200 hover:bg-red-100 hover:text-red-600 text-slate-600 rounded-xl text-sm font-bold tap-btn">
+                    清空紀錄
+                </button>
+            </div>
+
+            <!-- 訂單列表 -->
+            <div id="historyList" class="space-y-3">
+                <!-- 動態生成 -->
+                <div class="text-center py-12 text-slate-400">
+                    <i data-lucide="clipboard-list" class="w-12 h-12 mx-auto mb-2 opacity-40"></i>
+                    <p>目前還沒有點餐紀錄</p>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- 底部固定結帳列 (僅在點餐頁面顯示) -->
+    <div id="bottomCheckoutBar" class="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 shadow-lg z-30 p-3">
+        <div class="max-w-lg mx-auto flex items-center justify-between gap-4">
+            <div>
+                <p class="text-xs text-slate-500 font-medium">應收總金額 (<span id="cartItemCount">0</span>項)</p>
+                <p class="text-2xl font-black text-orange-600" id="cartTotal">$0</p>
+            </div>
+            <button id="submitOrderBtn" onclick="submitOrder()" disabled class="flex-1 max-w-[200px] py-3.5 bg-orange-600 hover:bg-orange-700 disabled:bg-slate-300 disabled:text-slate-500 text-white rounded-xl font-bold text-lg shadow-md tap-btn flex items-center justify-center gap-2 transition">
+                <span>結帳並記帳</span>
+                <i data-lucide="check" class="w-5 h-5"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- 設定 Modal (連動 Google 試算表) -->
+    <div id="settingsModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-5 space-y-4 shadow-2xl">
+            <div class="flex justify-between items-center border-b pb-3">
+                <h3 class="font-bold text-lg text-slate-800 flex items-center gap-2">
+                    <i data-lucide="sheet" class="w-5 h-5 text-emerald-600"></i>
+                    連動 Google 試算表設定
+                </h3>
+                <button onclick="closeSettingsModal()" class="p-1 text-slate-400 hover:text-slate-600">
+                    <i data-lucide="x" class="w-6 h-6"></i>
+                </button>
+            </div>
+
+            <div class="space-y-3 text-sm text-slate-600">
+                <div>
+                    <label class="block font-bold text-slate-800 mb-1">Google Apps Script 網頁應用程式網址</label>
+                    <input type="url" id="gasUrlInput" placeholder="https://script.google.com/macros/s/.../exec" class="w-full p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-orange-500 focus:outline-none text-xs">
+                    <p class="text-[11px] text-slate-400 mt-1">留空則僅儲存在手機本機瀏覽器中。</p>
+                </div>
+
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+                    <p class="font-bold text-slate-800 text-xs">🚀 如何免費連動您的 Google 試算表？</p>
+                    <ol class="list-decimal list-inside space-y-1 text-xs leading-relaxed">
+                        <li>新增一個 Google 試算表，在第一列依序輸入標題：<br>
+                            <span class="font-mono bg-white px-1 rounded text-orange-600">時間 | 號碼牌 | 品項明細 | 總金額</span>
+                        </li>
+                        <li>點選上方選單 <b>擴充功能</b> → <b>Apps Script</b>。</li>
+                        <li>刪除裡面原本的程式碼，貼上下方提供的程式碼並存檔。</li>
+                        <li>點選右上角 <b>部署</b> → <b>新增部署作業</b> → 類型選 <b>網頁應用程式</b>。</li>
+                        <li>將「誰可以存取」改為 <b>所有人</b>，點選部署並複製網址貼到上方輸入框。</li>
+                    </ol>
+                    <button onclick="copyGasCode()" class="w-full py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-lg font-bold text-xs flex items-center justify-center gap-1 tap-btn">
+                        <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                        複製 Apps Script 程式碼
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex gap-2 pt-2">
+                <button onclick="saveSettings()" class="flex-1 py-2.5 bg-orange-600 hover:bg-orange-700 text-white rounded-xl font-bold tap-btn">儲存設定</button>
+                <button onclick="closeSettingsModal()" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold tap-btn">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 訊息提示 Toast (取代 alert) -->
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 bg-slate-800 text-white px-5 py-2.5 rounded-full shadow-xl text-sm font-medium z-50 transition-all duration-300 opacity-0 pointer-events-none flex items-center gap-2 whitespace-nowrap">
+        <span id="toastMsg">訊息</span>
+    </div>
+
+    <!-- 確認清空對話框 (取代 confirm) -->
+    <div id="confirmModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-xs w-full p-5 text-center space-y-4 shadow-2xl">
+            <div class="w-12 h-12 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <div>
+                <h4 class="font-bold text-lg text-slate-800">確定要清空所有紀錄嗎？</h4>
+                <p class="text-xs text-slate-500 mt-1">這只會清除手機本機的紀錄，不會刪除 Google 試算表內已同步的資料。</p>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="executeClearHistory()" class="flex-1 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold tap-btn">確定清空</button>
+                <button onclick="document.getElementById('confirmModal').classList.add('hidden')" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold tap-btn">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 初始化 Lucide 圖示
+        lucide.createIcons();
+
+        // ====== 狀態管理 ======
+        const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzwtnxtDxZGN-HEIIkUWP-eUWapRXQAIv_m6BJwEPjz4gyZwhXF5Kv12BoK0DD2ZG0g/exec';
+        let state = {
+            krCheese: '不加起司',
+            krNoodle: false,
+            krDrink: 'none', // 'none', '原味', '蜜桃'
+            jpSauce: '煉乳',
+            jpPeanut: '加花生粉',
+            cart: [],
+            orders: JSON.parse(localStorage.getItem('tteok_orders') || '[]'),
+            gasUrl: localStorage.getItem('tteok_gas_url') || DEFAULT_GAS_URL
+        };
+
+        // 頁面載入時初始化
+        window.onload = function() {
+            updateSheetStatusUI();
+            updateHistoryUI();
+            // 自動設定下一號號碼牌
+            if (state.orders.length > 0) {
+                const lastTicket = parseInt(state.orders[0].ticket) || 0;
+                document.getElementById('ticketNumber').value = lastTicket + 1;
+                document.getElementById('cartTicketNum').textContent = lastTicket + 1;
+            }
+            document.getElementById('ticketNumber').addEventListener('input', (e) => {
+                document.getElementById('cartTicketNum').textContent = e.target.value || '?';
+            });
+        };
+
+        // ====== 介面切換 ======
+        function switchTab(tab) {
+            const viewOrder = document.getElementById('viewOrder');
+            const viewHistory = document.getElementById('viewHistory');
+            const tabOrder = document.getElementById('tabOrder');
+            const tabHistory = document.getElementById('tabHistory');
+            const bottomBar = document.getElementById('bottomCheckoutBar');
+
+            if (tab === 'order') {
+                viewOrder.classList.remove('hidden');
+                viewHistory.classList.add('hidden');
+                bottomBar.classList.remove('hidden');
+                tabOrder.className = 'flex-1 py-2.5 text-center border-b-4 border-white text-white transition';
+                tabHistory.className = 'flex-1 py-2.5 text-center border-b-4 border-transparent text-orange-100 hover:text-white transition';
+            } else {
+                viewOrder.classList.add('hidden');
+                viewHistory.classList.remove('hidden');
+                bottomBar.classList.add('hidden');
+                tabHistory.className = 'flex-1 py-2.5 text-center border-b-4 border-white text-white transition';
+                tabOrder.className = 'flex-1 py-2.5 text-center border-b-4 border-transparent text-orange-100 hover:text-white transition';
+                updateHistoryUI();
+            }
+        }
+
+        // ====== 號碼牌調整 ======
+        function adjustTicket(delta) {
+            const input = document.getElementById('ticketNumber');
+            let val = parseInt(input.value) || 1;
+            val = Math.max(1, val + delta);
+            input.value = val;
+            document.getElementById('cartTicketNum').textContent = val;
+        }
+
+        // ====== 選項按鈕邏輯 ======
+        function selectOption(key, value, btnEl) {
+            state[key] = value;
+            // 同群組按鈕樣式切換
+            const siblings = btnEl.parentElement.querySelectorAll('button');
+            siblings.forEach(btn => {
+                btn.className = btn.className.replace(/bg-white shadow text-slate-800 font-bold/g, 'text-slate-500');
+            });
+            btnEl.className = btnEl.className.replace(/text-slate-500/g, 'bg-white shadow text-slate-800 font-bold');
+            
+            // 更新韓式年糕預覽價格
+            if (key.startsWith('kr')) {
+                let price = 80;
+                if (state.krNoodle) price += 15;
+                if (state.krDrink !== 'none') price += 25;
+                document.getElementById('krPreviewPrice').textContent = `$${price}`;
+            }
+        }
+
+        // ====== 加入購物車 ======
+        function addKoreanToCart() {
+            let price = 80;
+            let notes = [state.krCheese];
+            if (state.krNoodle) {
+                price += 15;
+                notes.push('加麵');
+            }
+            if (state.krDrink !== 'none') {
+                price += 25;
+                notes.push(`搭${state.krDrink}氣泡飲`);
+            }
+            state.cart.push({
+                id: Date.now(),
+                name: '韓式年糕',
+                detail: notes.join('、'),
+                price: price
+            });
+            renderCart();
+            showToast('已加入 韓式年糕');
+        }
+
+        function addJapaneseToCart() {
+            state.cart.push({
+                id: Date.now(),
+                name: '日式年糕',
+                detail: `${state.jpSauce}、${state.jpPeanut}`,
+                price: 60
+            });
+            renderCart();
+            showToast('已加入 日式年糕');
+        }
+
+        function addDrinkToCart(flavor) {
+            state.cart.push({
+                id: Date.now(),
+                name: '氣泡飲',
+                detail: flavor,
+                price: 30
+            });
+            renderCart();
+            showToast(`已加入 ${flavor}氣泡飲`);
+        }
+
+        function removeFromCart(id) {
+            state.cart = state.cart.filter(item => item.id !== id);
+            renderCart();
+        }
+
+        function clearCart() {
+            state.cart = [];
+            renderCart();
+        }
+
+        function renderCart() {
+            const cartSection = document.getElementById('cartSection');
+            const cartList = document.getElementById('cartList');
+            const submitBtn = document.getElementById('submitOrderBtn');
+            const totalEl = document.getElementById('cartTotal');
+            const countEl = document.getElementById('cartItemCount');
+
+            if (state.cart.length === 0) {
+                cartSection.classList.add('hidden');
+                submitBtn.disabled = true;
+                totalEl.textContent = '$0';
+                countEl.textContent = '0';
+                return;
+            }
+
+            cartSection.classList.remove('hidden');
+            submitBtn.disabled = false;
+
+            let total = 0;
+            cartList.innerHTML = state.cart.map(item => {
+                total += item.price;
+                return `
+                    <li class="py-2 flex items-center justify-between">
+                        <div>
+                            <p class="font-bold text-slate-800">${item.name} <span class="text-orange-600 font-black ml-1">$${item.price}</span></p>
+                            <p class="text-xs text-slate-500">${item.detail}</p>
+                        </div>
+                        <button onclick="removeFromCart(${item.id})" class="p-1.5 text-slate-400 hover:text-red-500">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </li>
+                `;
+            }).join('');
+
+            totalEl.textContent = `$${total}`;
+            countEl.textContent = state.cart.length;
+            lucide.createIcons();
+        }
+
+        // ====== 結帳並記帳 ======
+        async function submitOrder() {
+            if (state.cart.length === 0) return;
+
+            const ticket = document.getElementById('ticketNumber').value || '1';
+            const total = state.cart.reduce((sum, item) => sum + item.price, 0);
+            const summaryText = state.cart.map(i => `${i.name}(${i.detail})`).join(' + ');
+            const now = new Date();
+            const timeStr = `${now.getFullYear()}/${String(now.getMonth()+1).padStart(2,'0')}/${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+
+            const newOrder = {
+                id: Date.now(),
+                time: timeStr,
+                ticket: ticket,
+                items: summaryText,
+                total: total,
+                synced: false
+            };
+
+            const btn = document.getElementById('submitOrderBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<span>記帳中...</span>';
+
+            // 如果有設定 Google 試算表網址，則傳送資料
+            if (state.gasUrl) {
+                try {
+                    await fetch(state.gasUrl, {
+                        method: 'POST',
+                        mode: 'no-cors', // GAS 網頁應用程式標準跨網域處理
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(newOrder)
+                    });
+                    newOrder.synced = true;
+                    showToast(`✅ 號碼牌 #${ticket} 已同步至試算表！`);
+                } catch (err) {
+                    console.error('同步失敗:', err);
+                    showToast(`⚠️ 已存本機，但試算表同步失敗`);
+                }
+            } else {
+                showToast(`✅ 號碼牌 #${ticket} 已儲存至本機`);
+            }
+
+            // 儲存到本機陣列 (最新在最前)
+            state.orders.unshift(newOrder);
+            localStorage.setItem('tteok_orders', JSON.stringify(state.orders));
+
+            // 重置狀態與號碼牌自動 +1
+            state.cart = [];
+            renderCart();
+            adjustTicket(1);
+            updateHistoryUI();
+
+            btn.innerHTML = '<span>結帳並記帳</span><i data-lucide="check" class="w-5 h-5"></i>';
+            lucide.createIcons();
+        }
+
+        // ====== 帳務紀錄 UI ======
+        function updateHistoryUI() {
+            const listEl = document.getElementById('historyList');
+            const badgeEl = document.getElementById('orderCountBadge');
+            const revenueEl = document.getElementById('totalRevenue');
+            const ordersEl = document.getElementById('totalOrders');
+
+            badgeEl.textContent = state.orders.length;
+            const totalRev = state.orders.reduce((sum, o) => sum + o.total, 0);
+            revenueEl.textContent = `$${totalRev.toLocaleString()}`;
+            ordersEl.innerHTML = `${state.orders.length} <span class="text-sm font-normal text-slate-500">單</span>`;
+
+            if (state.orders.length === 0) {
+                listEl.innerHTML = `
+                    <div class="text-center py-12 text-slate-400">
+                        <i data-lucide="clipboard-list" class="w-12 h-12 mx-auto mb-2 opacity-40"></i>
+                        <p>目前還沒有點餐紀錄</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            listEl.innerHTML = state.orders.map(order => `
+                <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200 flex items-start justify-between gap-3">
+                    <div class="flex items-start gap-3">
+                        <div class="bg-orange-100 text-orange-700 font-black text-lg w-12 h-12 rounded-xl flex items-center justify-center shrink-0">
+                            #${order.ticket}
+                        </div>
+                        <div>
+                            <p class="text-sm font-bold text-slate-800 leading-snug">${order.items}</p>
+                            <div class="flex items-center gap-2 mt-1 text-[11px] text-slate-400">
+                                <span>${order.time.split(' ')[1]}</span>
+                                ${order.synced 
+                                    ? '<span class="text-emerald-600 font-medium">● 已同步</span>' 
+                                    : '<span class="text-slate-400">● 僅本機</span>'}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <p class="font-black text-lg text-orange-600">$${order.total}</p>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // ====== 匯出 CSV ======
+        function exportCSV() {
+            if (state.orders.length === 0) {
+                showToast('目前沒有資料可匯出');
+                return;
+            }
+            // 加入 BOM 確保 Excel 開啟中文不亂碼
+            let csv = '\uFEFF時間,號碼牌,品項明細,總金額\n';
+            state.orders.forEach(o => {
+                csv += `"${o.time}","${o.ticket}","${o.items}",${o.total}\n`;
+            });
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            const dateStr = new Date().toISOString().slice(0,10);
+            a.download = `年糕帳務紀錄_${dateStr}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            showToast('已匯出 CSV 試算表檔案');
+        }
+
+        // ====== 清空紀錄 ======
+        function confirmClearHistory() {
+            if (state.orders.length === 0) return;
+            document.getElementById('confirmModal').classList.remove('hidden');
+        }
+
+        function executeClearHistory() {
+            state.orders = [];
+            localStorage.removeItem('tteok_orders');
+            updateHistoryUI();
+            document.getElementById('confirmModal').classList.add('hidden');
+            showToast('已清空本機紀錄');
+        }
+
+        // ====== Google 試算表設定 Modal ======
+        function openSettingsModal() {
+            document.getElementById('gasUrlInput').value = state.gasUrl;
+            document.getElementById('settingsModal').classList.remove('hidden');
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settingsModal').classList.add('hidden');
+        }
+
+        function saveSettings() {
+            const url = document.getElementById('gasUrlInput').value.trim();
+            state.gasUrl = url;
+            localStorage.setItem('tteok_gas_url', url);
+            updateSheetStatusUI();
+            closeSettingsModal();
+            showToast(url ? '已儲存 Google 試算表連動網址' : '已切換為本機模式');
+        }
+
+        function updateSheetStatusUI() {
+            const el = document.getElementById('sheetStatusText');
+            if (state.gasUrl) {
+                el.textContent = '● 已連動 Google 試算表';
+                el.className = 'text-[11px] text-emerald-200 font-medium';
+            } else {
+                el.textContent = '● 本機模式 (未連動試算表)';
+                el.className = 'text-[11px] text-orange-100';
+            }
+        }
+
+        function copyGasCode() {
+            const code = `function doPost(e) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  var data = JSON.parse(e.postData.contents);
+  sheet.appendRow([data.time, data.ticket, data.items, data.total]);
+  return ContentService.createTextOutput(JSON.stringify({status: "success"}))
+    .setMimeType(ContentService.MimeType.JSON);
+}`;
+            const textarea = document.createElement('textarea');
+            textarea.value = code;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            showToast('已複製 Apps Script 程式碼！');
+        }
+
+        // ====== Toast 提示 ======
+        let toastTimer;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMsg').textContent = msg;
+            toast.classList.remove('opacity-0', 'pointer-events-none');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('opacity-0', 'pointer-events-none');
+            }, 2200);
+        }
+    </script>
+</body>
+</html>
